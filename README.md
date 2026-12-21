@@ -12,6 +12,9 @@ which ones, how badly, and which municipalities are most affected.
 Built for municipal and regional civil-protection teams, climate adaptation planners, journalists and parents.
 Flooding is the first hazard; the same pipeline is designed to add wildfire, heat and drought layers.
 
+<img width="1916" height="1086" alt="image" src="https://github.com/user-attachments/assets/8943da27-df83-44ee-a460-f4edd6843df4" />
+
+
 ## What you get
 
 - A headline count of facilities inside mapped flood zones, with a breakdown by risk level
