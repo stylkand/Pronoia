@@ -7,10 +7,13 @@ from dataclasses import dataclass
 from urllib.parse import unquote, urlparse
 
 RBD_RE = re.compile(r"^EL(0[1-9]|1[0-4])$")
+ALL_RBDS = [f"EL{i:02d}" for i in range(1, 15)]
 
 
 def parse_rbds(value: str) -> list[str]:
-    """'el06, EL07' -> ['EL06', 'EL07']. Rejects anything that isn't EL01..EL14."""
+    """'el06, EL07' -> ['EL06', 'EL07']; 'all' -> EL01..EL14. Rejects anything else."""
+    if value.strip().lower() in ("all", "*"):
+        return ALL_RBDS[:]
     codes = [c.strip().upper() for c in value.split(",") if c.strip()]
     if not codes:
         raise ValueError("RBDS is empty; set it to e.g. EL06")
@@ -48,7 +51,7 @@ class Settings:
     def from_env(cls) -> "Settings":
         return cls(
             database_url=os.environ["DATABASE_URL"],
-            rbds=parse_rbds(os.environ.get("RBDS", "EL06")),
+            rbds=parse_rbds(os.environ.get("RBDS", "all")),
             wfs_url=os.environ.get(
                 "FLOODS_WFS_URL", "https://gis.floods.ypeka.gr/geoserver/floods_rev1/wfs"
             ),

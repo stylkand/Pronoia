@@ -1,4 +1,4 @@
-"""Floodsafe HTTP API (Starlette)."""
+"""Pronoia HTTP API (Starlette)."""
 from __future__ import annotations
 
 import csv
@@ -15,7 +15,7 @@ from . import queries
 from .filters import BadRequest, Filters
 
 CSV_COLUMNS = [
-    "id", "name", "kind", "municipality", "risk", "in_50", "in_100", "in_1000",
+    "id", "name", "kind", "municipality", "region", "risk", "in_50", "in_100", "in_1000",
     "dist_m", "hist_500m", "lat", "lon", "osm_ref",
 ]
 
@@ -89,7 +89,7 @@ def create_app(db) -> Starlette:
         w.writerows(rows)
         return Response(
             buf.getvalue(), media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": 'attachment; filename="floodsafe-exposure.csv"'},
+            headers={"Content-Disposition": 'attachment; filename="pronoia-exposure.csv"'},
         )
 
     def historical(request: Request):

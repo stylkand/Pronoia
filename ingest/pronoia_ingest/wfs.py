@@ -7,7 +7,7 @@ import urllib.request
 
 WORKSPACE = "floods_rev1"
 SCENARIOS = (50, 100, 1000)
-USER_AGENT = "floodsafe-ingest/0.1 (+https://github.com/)"
+USER_AGENT = "pronoia-ingest/0.1 (+https://github.com/)"
 
 _NAME_RE = re.compile(r"<(?:wfs:)?Name>\s*([^<\s]+)\s*</(?:wfs:)?Name>")
 
@@ -27,6 +27,7 @@ def historical_layer(rbd: str) -> str:
 
 
 MUNICIPALITIES_LAYER = f"{WORKSPACE}:adm_pol_kall_dimoi"
+REGIONS_LAYER = f"{WORKSPACE}:adm_pol_periferies"
 
 
 def parse_layer_names(capabilities_xml: str) -> set[str]:

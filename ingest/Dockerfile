@@ -8,7 +8,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY floodsafe_ingest ./floodsafe_ingest
+COPY pronoia_ingest ./pronoia_ingest
 COPY sql ./sql
 
-CMD ["python", "-m", "floodsafe_ingest.run"]
+CMD ["python", "-m", "pronoia_ingest.run"]

@@ -4,7 +4,7 @@ from __future__ import annotations
 from .filters import Filters
 
 EXPOSURE_COLUMNS = """
-  e.id, e.osm_ref, e.kind, e.name, e.municipality_id, e.municipality,
+  e.id, e.osm_ref, e.kind, e.name, e.municipality_id, e.municipality, e.region_id, e.region,
   e.risk, e.risk_rank, e.in_50, e.in_100, e.in_1000, e.dist_m, e.hist_500m
 """
 
@@ -23,10 +23,15 @@ def last_run(db) -> dict | None:
 def meta(db) -> dict:
     return {
         "last_run": last_run(db),
+        "regions": db.all(
+            "SELECT r.id, r.name, count(e.id)::int AS facilities "
+            "FROM region r JOIN building_exposure e ON e.region_id = r.id "
+            "GROUP BY r.id, r.name ORDER BY r.name"
+        ),
         "municipalities": db.all(
-            "SELECT m.id, m.name, count(e.id)::int AS facilities "
+            "SELECT m.id, m.name, m.region_id, count(e.id)::int AS facilities "
             "FROM municipality m JOIN building_exposure e ON e.municipality_id = m.id "
-            "GROUP BY m.id, m.name ORDER BY m.name"
+            "GROUP BY m.id, m.name, m.region_id ORDER BY m.name"
         ),
         "bounds": db.one(
             "SELECT ST_XMin(b) AS west, ST_YMin(b) AS south, ST_XMax(b) AS east, ST_YMax(b) AS north "
@@ -54,13 +59,13 @@ def summary(db, f: Filters) -> dict:
 
 
 def municipality_ranking(db, f: Filters, limit: int = 100) -> list[dict]:
-    # Ranking ignores the municipality filter itself (it compares municipalities).
-    g = Filters(kinds=f.kinds)
+    # Ranking compares municipalities, so it keeps the region filter but ignores the municipality one.
+    g = Filters(region_id=f.region_id, kinds=f.kinds)
     where, params = g.where()
     params["limit"] = limit
     return db.all(
         f"""
-        SELECT e.municipality_id AS id, e.municipality AS name,
+        SELECT e.municipality_id AS id, e.municipality AS name, e.region AS region,
                count(*)::int AS total,
                count(*) FILTER (WHERE e.risk = 'high')::int   AS high,
                count(*) FILTER (WHERE e.risk = 'medium')::int AS medium,
@@ -69,7 +74,7 @@ def municipality_ranking(db, f: Filters, limit: int = 100) -> list[dict]:
                round(100.0 * count(*) FILTER (WHERE e.risk_rank >= 2) / count(*), 1) AS pct_in_zone
         FROM building_exposure e
         {where} {"AND" if where else "WHERE"} e.municipality_id IS NOT NULL
-        GROUP BY e.municipality_id, e.municipality
+        GROUP BY e.municipality_id, e.municipality, e.region
         HAVING count(*) FILTER (WHERE e.risk_rank >= 2) > 0
         ORDER BY in_zone DESC, pct_in_zone DESC, name
         LIMIT %(limit)s
@@ -132,7 +137,7 @@ def building_detail(db, building_id: int) -> dict | None:
 def search(db, q: str, limit: int = 12) -> list[dict]:
     return db.all(
         """
-        SELECT e.id, e.name, e.kind, e.risk, e.municipality
+        SELECT e.id, e.name, e.kind, e.risk, e.municipality, e.region
         FROM building_exposure e
         WHERE e.name_norm LIKE '%%' || fs_fold(%(q)s) || '%%'
         ORDER BY (e.name_norm LIKE fs_fold(%(q)s) || '%%') DESC, e.risk_rank DESC, e.name

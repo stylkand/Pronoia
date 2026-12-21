@@ -45,7 +45,8 @@ body { display: grid; grid-template-columns: 384px 1fr; font-size: 15px; line-he
   letter-spacing: -0.02em;
   line-height: 1;
 }
-.brand .scope { margin: 6px 0 0; color: var(--ink-soft); font-size: 14px; }
+.brand .tagline { margin: 6px 0 0; font-size: 15px; font-weight: 500; }
+.brand .scope { margin: 2px 0 0; color: var(--ink-soft); font-size: 14px; }
 
 .search { position: relative; }
 .search input {

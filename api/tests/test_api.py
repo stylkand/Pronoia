@@ -137,7 +137,7 @@ def test_export_csv_has_bom_header_and_greek():
     r = client(db).get("/api/export.csv?min_risk=low")
     assert r.headers["content-type"].startswith("text/csv")
     text = r.content.decode("utf-8")
-    assert text.startswith("\ufeffid,name,kind,municipality,risk")
+    assert text.startswith("\ufeffid,name,kind,municipality,region,risk")
     assert "Νηπιαγωγείο" in text and "ignored" not in text
 
 
@@ -165,9 +165,17 @@ def test_tolerance_none_when_zoomed_in():
     assert queries.tolerance_for_zoom(10) > queries.tolerance_for_zoom(12) > 0
 
 
-def test_ranking_ignores_municipality_filter():
+def test_ranking_ignores_municipality_filter_but_keeps_region():
     db = RecordingDb(rows=[])
-    client(db).get("/api/municipalities?municipality_id=3&kind=school")
+    client(db).get("/api/municipalities?municipality_id=3&region_id=2&kind=school")
     sql, params = db.calls[-1]
     assert "municipality_id = %(municipality_id)s" not in sql
-    assert params["kinds"] == ["school"]
+    assert "e.region_id = %(region_id)s" in sql
+    assert params["kinds"] == ["school"] and params["region_id"] == 2
+
+
+def test_region_filter():
+    where, params = Filters.from_query({"region_id": "4"}).where()
+    assert where == "WHERE e.region_id = %(region_id)s" and params == {"region_id": 4}
+    with pytest.raises(BadRequest):
+        Filters.from_query({"region_id": "x"})

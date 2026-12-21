@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Floodsafe: public buildings in flood zones</title>
+  <title>Pronoia: climate risk monitor for public infrastructure</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,8 +13,9 @@
 <body>
   <aside class="panel" aria-label="Filters and results">
     <header class="brand">
-      <h1>Floodsafe</h1>
-      <p class="scope" id="scope">Public buildings in official flood zones</p>
+      <h1>Pronoia</h1>
+      <p class="tagline">Climate risk monitor for public infrastructure</p>
+      <p class="scope" id="scope">Flood exposure of schools, hospitals and care homes</p>
     </header>
 
     <div class="search">
@@ -30,6 +31,11 @@
     </section>
 
     <section class="filters">
+      <label class="field">
+        <span>Region</span>
+        <select id="region"><option value="">All of Greece</option></select>
+      </label>
+
       <label class="field">
         <span>Municipality</span>
         <select id="municipality"><option value="">All municipalities</option></select>

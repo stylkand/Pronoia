@@ -7,7 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-USER_AGENT = "floodsafe-ingest/0.1"
+USER_AGENT = "pronoia-ingest/0.1"
 
 AMENITY_KIND = {
     "school": "school",

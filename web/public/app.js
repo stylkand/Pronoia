@@ -1,4 +1,4 @@
-// Floodsafe dashboard. Plain ES module, no build step.
+// Pronoia dashboard. Plain ES module, no build step.
 
 const RISKS = [
   { id: "high", label: "High", color: "#c8102e", text: "#b00d27" },
@@ -32,11 +32,13 @@ const EXPLAIN = {
 };
 
 const state = {
+  region_id: "",
   municipality_id: "",
   kinds: new Set(Object.keys(KINDS)),
   risks: new Set(RISKS.map((r) => r.id)),
   scenarios: new Set(SCENARIOS.map((s) => s.id)),
   municipalities: [],
+  regions: [],
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -74,6 +76,7 @@ async function api(path) {
 
 function filterQuery({ withRisk = true } = {}) {
   const p = new URLSearchParams();
+  if (state.region_id) p.set("region_id", state.region_id);
   if (state.municipality_id) p.set("municipality_id", state.municipality_id);
   if (state.kinds.size && state.kinds.size < Object.keys(KINDS).length) p.set("kind", [...state.kinds].join(","));
   if (withRisk && state.risks.size < RISKS.length) p.set("risk", [...state.risks].join(","));
@@ -82,6 +85,25 @@ function filterQuery({ withRisk = true } = {}) {
 
 function kindLabel(kind, plural = false) {
   return (KINDS[kind] || [kind, kind])[plural ? 1 : 0];
+}
+
+// "Δήμος Αλίμου" -> "Αλίμου" for compact lists; sorting ignores the prefix too.
+function shortName(name) {
+  return (name || "").replace(/^(δήμος|δημος|ΔΗΜΟΣ|Δήμος|Δημος)\s+/u, "").trim() || name;
+}
+
+function cleanName(v) {
+  return v && v !== "null" ? v : null;
+}
+
+function placeName() {
+  if (state.municipality_id) {
+    return (state.municipalities.find((m) => String(m.id) === state.municipality_id) || {}).name;
+  }
+  if (state.region_id) {
+    return (state.regions.find((r) => String(r.id) === state.region_id) || {}).name;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- map
@@ -188,8 +210,17 @@ function applyScenarioVisibility() {
 // ---------------------------------------------------------------- panel
 
 function renderFilters() {
+  const regionSel = $("#region");
+  for (const r of state.regions) regionSel.append(el("option", { value: r.id }, r.name));
+  regionSel.addEventListener("change", () => {
+    state.region_id = regionSel.value;
+    state.municipality_id = "";
+    fillMunicipalities();
+    refresh({ zoom: true });
+  });
+
   const sel = $("#municipality");
-  for (const m of state.municipalities) sel.append(el("option", { value: m.id }, m.name));
+  fillMunicipalities();
   sel.addEventListener("change", () => { state.municipality_id = sel.value; refresh({ zoom: true }); });
 
   const kinds = $("#kinds");
@@ -214,10 +245,20 @@ function renderFilters() {
   }
 }
 
+function fillMunicipalities() {
+  const sel = $("#municipality");
+  const list = state.municipalities
+    .filter((m) => !state.region_id || String(m.region_id) === state.region_id)
+    .sort((a, b) => shortName(a.name).localeCompare(shortName(b.name), "el"));
+  sel.replaceChildren(
+    el("option", { value: "" }, state.region_id ? "All municipalities in the region" : "All municipalities"),
+    ...list.map((m) => el("option", { value: m.id }, shortName(m.name)))
+  );
+  sel.value = state.municipality_id;
+}
+
 function renderSummary(sum) {
-  const where = state.municipality_id
-    ? (state.municipalities.find((m) => String(m.id) === state.municipality_id) || {}).name
-    : null;
+  const where = placeName();
   const n = state.kinds.size;
   const kindsText = n === Object.keys(KINDS).length ? "public facilities"
     : n <= 2 ? [...state.kinds].map((k) => kindLabel(k, true).toLowerCase()).join(" and ")
@@ -265,13 +306,20 @@ function renderRanking(rows) {
         "aria-current": String(r.id) === state.municipality_id ? "true" : null,
         onclick: () => {
           state.municipality_id = String(r.id) === state.municipality_id ? "" : String(r.id);
+          const m = state.municipalities.find((x) => String(x.id) === String(r.id));
+          if (state.municipality_id && m && m.region_id && !state.region_id) {
+            state.region_id = String(m.region_id);
+            $("#region").value = state.region_id;
+            fillMunicipalities();
+          }
           $("#municipality").value = state.municipality_id;
           refresh({ zoom: true });
         },
       },
-      el("span", {}, r.name),
+      el("span", {}, shortName(r.name) || "Outside any municipality"),
       el("span", { class: "n" }, fmt.format(r.in_zone)),
-      el("span", { class: "pct" }, `${r.pct_in_zone}% of ${fmt.format(r.total)} facilities`)
+      el("span", { class: "pct" },
+        `${r.pct_in_zone}% of ${fmt.format(r.total)} facilities${!state.region_id && r.region ? `, ${r.region}` : ""}`)
       )))
   );
 }
@@ -326,7 +374,7 @@ async function openCard(id) {
     el("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => { card.hidden = true; } }, "×"),
     el("h2", {}, b.name || `Unnamed ${kindLabel(b.kind).toLowerCase()}`),
     el("p", { class: "meta" }, kindLabel(b.kind)),
-    b.municipality ? el("p", { class: "meta" }, b.municipality) : null,
+    el("p", { class: "meta" }, [cleanName(b.municipality), cleanName(b.region)].filter(Boolean).join(", ") || "Municipality unknown"),
     el("p", { class: "risk-name" }, b.risk === "none" ? "Clear of mapped zones" : b.risk === "nearby" ? "Within 100 m of a flood zone" : `${risk.label} risk`),
     el("p", { class: "explain" }, explain),
     el("div", { class: "zones" }, zone(50, b.in_50), zone(100, b.in_100), zone(1000, b.in_1000)),
@@ -362,7 +410,7 @@ function initSearch() {
         ? items.map((r) => el("li", { role: "option", onmousedown: (e) => { e.preventDefault(); choose(r); } },
             el("span", { class: `dot ${r.risk}` }),
             el("span", {}, r.name),
-            el("span", { class: "sub" }, [kindLabel(r.kind), r.municipality].filter(Boolean).join(", "))))
+            el("span", { class: "sub" }, [kindLabel(r.kind), cleanName(r.municipality)].filter(Boolean).join(", "))))
         : [el("li", { class: "none-found" }, "No matches")]));
       active = -1;
       list.hidden = false;
@@ -399,8 +447,12 @@ async function start() {
   }
 
   state.municipalities = meta.municipalities;
+  state.regions = meta.regions || [];
   if (meta.last_run) {
-    $("#scope").textContent = `Public buildings in official flood zones, river basin district ${meta.last_run.rbds.join(", ")}`;
+    const rbds = meta.last_run.rbds;
+    $("#scope").textContent = rbds.length >= 14
+      ? "Flood exposure of schools, hospitals and care homes across Greece"
+      : `Flood exposure of schools, hospitals and care homes, river basin district ${rbds.join(", ")}`;
     $("#last-run").textContent = `Data loaded ${meta.last_run.finished_at.slice(0, 16)}`;
   }
   renderFilters();

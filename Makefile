@@ -19,7 +19,7 @@ smoke:         ## check the running stack end to end
 	./scripts/smoke.sh
 
 psql:
-	docker compose exec db psql -U floodsafe -d floodsafe
+	docker compose exec db psql -U pronoia -d pronoia
 
 test:          ## unit tests (needs python3 + pytest + starlette locally)
 	cd ingest && python3 -m pytest -q

@@ -5,9 +5,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from floodsafe_ingest import osm, wfs  # noqa: E402
-from floodsafe_ingest.columns import choose_name_column  # noqa: E402
-from floodsafe_ingest.config import ogr_dsn, parse_rbds  # noqa: E402
+from pronoia_ingest import osm, wfs  # noqa: E402
+from pronoia_ingest.columns import choose_name_column  # noqa: E402
+from pronoia_ingest.config import ogr_dsn, parse_rbds  # noqa: E402
 
 
 # ---- config ----
@@ -23,8 +23,8 @@ def test_parse_rbds_rejects_unknown(bad):
 
 
 def test_ogr_dsn_quotes_values():
-    dsn = ogr_dsn("postgresql://floodsafe:p%40ss'w@db:5432/floodsafe")
-    assert dsn == "PG:host='db' port='5432' dbname='floodsafe' user='floodsafe' password='p@ss\\'w'"
+    dsn = ogr_dsn("postgresql://pronoia:p%40ss'w@db:5432/pronoia")
+    assert dsn == "PG:host='db' port='5432' dbname='pronoia' user='pronoia' password='p@ss\\'w'"
 
 
 def test_ogr_dsn_rejects_other_schemes():
@@ -122,3 +122,16 @@ def test_choose_name_column_override():
     assert choose_name_column({"a": ["x"], "b": ["y"]}, override="a") == "a"
     with pytest.raises(ValueError):
         choose_name_column({"a": ["x"]}, override="zzz")
+
+
+def test_parse_rbds_all():
+    assert parse_rbds("all") == [f"EL{i:02d}" for i in range(1, 15)]
+    assert parse_rbds(" ALL ") == parse_rbds("*")
+
+
+def test_choose_name_column_ignores_literal_null_strings():
+    samples = {
+        "name_a": ["null", "null", "null", "Αθηναίων"],
+        "name_b": ["Αθηναίων", "Πειραιώς", "Καλλιθέας", "Βύρωνος"],
+    }
+    assert choose_name_column(samples) == "name_b"

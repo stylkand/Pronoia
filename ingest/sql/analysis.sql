@@ -27,7 +27,9 @@ base AS (
          near.dist_m,
          coalesce(hist.cnt, 0)      AS hist_500m,
          mun.id                     AS municipality_id,
-         mun.name                   AS municipality
+         mun.name                   AS municipality,
+         reg.id                     AS region_id,
+         reg.name                   AS region
   FROM building b
   LEFT JOIN hits h ON h.id = b.id
   LEFT JOIN LATERAL (
@@ -42,12 +44,13 @@ base AS (
     WHERE ST_DWithin(f.geom, b.geom, 500)
   ) hist ON true
   LEFT JOIN LATERAL (
-    SELECT m.id, m.name
+    SELECT m.id, m.name, m.region_id
     FROM municipality m
     WHERE ST_Intersects(m.geom, b.geom)
     ORDER BY m.id
     LIMIT 1
   ) mun ON true
+  LEFT JOIN region reg ON reg.id = mun.region_id
 )
 SELECT base.*,
        CASE
@@ -69,6 +72,7 @@ FROM base;
 ALTER TABLE building_exposure_next ADD PRIMARY KEY (id);
 CREATE INDEX ON building_exposure_next USING gist (geom);
 CREATE INDEX ON building_exposure_next (municipality_id);
+CREATE INDEX ON building_exposure_next (region_id);
 CREATE INDEX ON building_exposure_next (risk_rank);
 
 -- Swap in atomically so the API never sees a half-built table.

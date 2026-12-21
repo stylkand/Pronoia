@@ -1,4 +1,4 @@
--- Floodsafe schema. Idempotent: safe to run on every ingest.
+-- Pronoia schema. Idempotent: safe to run on every ingest.
 -- All geometry is stored in EPSG:2100 (GGRS87 / Greek Grid) so distances are in metres.
 
 CREATE EXTENSION IF NOT EXISTS postgis;
@@ -35,12 +35,20 @@ CREATE TABLE IF NOT EXISTS historical_flood (
 );
 CREATE INDEX IF NOT EXISTS historical_flood_geom_idx ON historical_flood USING gist (geom);
 
+CREATE TABLE IF NOT EXISTS region (
+  id    serial PRIMARY KEY,
+  name  text NOT NULL,
+  geom  geometry(MultiPolygon, 2100) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS region_geom_idx ON region USING gist (geom);
+
 CREATE TABLE IF NOT EXISTS municipality (
   id    serial PRIMARY KEY,
   name  text NOT NULL,
   geom  geometry(MultiPolygon, 2100) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS municipality_geom_idx ON municipality USING gist (geom);
+ALTER TABLE municipality ADD COLUMN IF NOT EXISTS region_id int;
 
 -- Public buildings (from OpenStreetMap).
 CREATE TABLE IF NOT EXISTS building (

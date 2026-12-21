@@ -1,18 +1,22 @@
-# Floodsafe
+# Pronoia
 
-**Which schools, hospitals and care homes in Greece sit inside official flood zones?**
+**Climate risk monitor for public infrastructure.**
 
-Floodsafe crosses the Environment Ministry's flood hazard maps (EU Floods Directive) with public
+*Pronoia* (πρόνοια) is Greek for foresight. The first module answers a concrete question:
+**which schools, hospitals and care homes in Greece sit inside official flood zones?**
+
+Pronoia crosses the Environment Ministry's flood hazard maps (EU Floods Directive) with public
 buildings from OpenStreetMap, and shows the result on a map dashboard: how many facilities are exposed,
 which ones, how badly, and which municipalities are most affected.
 
-Built for municipal civil-protection teams, journalists and parents.
+Built for municipal and regional civil-protection teams, climate adaptation planners, journalists and parents.
+Flooding is the first hazard; the same pipeline is designed to add wildfire, heat and drought layers.
 
 ## What you get
 
 - A headline count of facilities inside mapped flood zones, with a breakdown by risk level
 - A map with the 50-, 100- and 1000-year flood zones, past recorded floods, and every facility coloured by risk
-- Filters by municipality and building type
+- Filters by region, municipality and building type, covering all 14 river basin districts of Greece
 - A ranking of municipalities by number of exposed facilities
 - Search by name, and a card per building explaining its risk
 - CSV export of the current selection (opens correctly in Excel, Greek included)
@@ -54,14 +58,15 @@ Needs Docker (Desktop with WSL integration works) and `make`. `jq` is used by th
 ```bash
 cp .env.example .env      # optional: change district, ports
 make up                   # start db, api, web
-make ingest               # download Attica (EL06) data and compute exposure: a few minutes
+make ingest               # download data for the whole country and compute exposure (can take an hour)
 make smoke                # end-to-end check
 ```
 
 Open http://localhost:8080.
 
-To cover more of Greece, set `RBDS` in `.env` (for example `RBDS=EL06,EL07,EL08`, or all of
-`EL01`…`EL14`) and run `make ingest` again. Ingest is idempotent: rerunning replaces the data.
+By default the whole country is loaded (`RBDS=all`). For a quick test, set `RBDS=EL06` (Attica) in `.env`.
+Ingest is idempotent: rerunning replaces the data. If one district fails to download, the others are still
+loaded and the run ends with a warning; run `make ingest` again later to retry.
 
 Other commands: `make logs`, `make psql`, `make down` (keeps data), `make reset` (deletes data), `make test`.
 
@@ -70,7 +75,7 @@ Other commands: `make logs`, `make psql`, `make down` (keeps data), `make reset`
 | Endpoint | Description |
 |---|---|
 | `GET /api/health` | `{"ok": true, "data_loaded": bool}` |
-| `GET /api/meta` | last ingest run, municipalities, map bounds |
+| `GET /api/meta` | last ingest run, regions, municipalities, map bounds |
 | `GET /api/summary` | totals by risk level and building type |
 | `GET /api/municipalities` | municipalities ranked by facilities in flood zones |
 | `GET /api/buildings` | GeoJSON points with risk |
@@ -80,7 +85,7 @@ Other commands: `make logs`, `make psql`, `make down` (keeps data), `make reset`
 | `GET /api/historical` | GeoJSON of recorded past floods |
 | `GET /tiles/zones/{z}/{x}/{y}.pbf` | flood zones as Mapbox vector tiles (layer `zones`, property `scenario`) |
 
-Filters (on summary, municipalities, buildings, export): `municipality_id`, `kind`
+Filters (on summary, municipalities, buildings, export): `region_id`, `municipality_id`, `kind`
 (comma list of `school, kindergarten, higher_education, hospital, clinic, care_home, fire_station`),
 `risk` (comma list of `high, medium, low, nearby, none`), `min_risk`.
 
@@ -94,7 +99,7 @@ Filters (on summary, municipalities, buildings, export): `municipality_id`, `kin
 ## Project layout
 
 ```
-ingest/   Python ingest job (floodsafe_ingest/), SQL schema + exposure analysis (sql/), tests
+ingest/   Python ingest job (pronoia_ingest/), SQL schema + exposure analysis (sql/), tests
 api/      Starlette API (app/), tests
 web/      static dashboard (public/) + nginx config
 scripts/  smoke.sh
@@ -104,5 +109,5 @@ scripts/  smoke.sh
 
 - Building locations are points; a large campus partly inside a zone may be classed by its centre point.
 - OpenStreetMap coverage of schools and care homes is good in cities, patchier in rural areas.
-- The municipality name column is detected automatically from the ministry's layer. If it picks the wrong
-  one, set `MUNICIPALITY_NAME_COLUMN` for the ingest service.
+- Region and municipality name columns are detected automatically from the ministry's layers (the ingest log
+  shows the choice). If one is wrong, set `REGION_NAME_COLUMN` or `MUNICIPALITY_NAME_COLUMN` in `.env`.

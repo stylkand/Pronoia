@@ -13,9 +13,9 @@ check() {  # name, command...
   fi
 }
 
-echo "Floodsafe smoke test against $BASE"
+echo "Pronoia smoke test against $BASE"
 
-check "web page loads" bash -c "curl -sf '$BASE/' | grep -q '<title>Floodsafe'"
+check "web page loads" bash -c "curl -sf '$BASE/' | grep -q '<title>Pronoia'"
 check "api healthy" bash -c "curl -sf '$BASE/api/health' | grep -q '\"ok\": *true'"
 check "data loaded" bash -c "curl -sf '$BASE/api/health' | grep -q '\"data_loaded\": *true' || { echo '(run: make ingest)'; exit 1; }"
 [ "$fail" -eq 0 ] || { echo; echo "No data yet: run make ingest first, then make smoke again."; exit 1; }
@@ -44,7 +44,7 @@ check "flood zone tile" bash -c "
   bytes=\$(curl -sf -o /dev/null -w '%{size_download}' \"$BASE/tiles/zones/\$z/\$x/\$y.pbf\") && echo \"(z\$z/\$x/\$y: \$bytes bytes)\""
 
 check "search" bash -c "curl -sf '$BASE/api/search?q=%CF%83%CF%87' | jq -e 'type == \"array\"' >/dev/null"
-check "csv export" bash -c "curl -sf '$BASE/api/export.csv?min_risk=low' | head -1 | grep -q 'id,name,kind,municipality,risk'"
+check "csv export" bash -c "curl -sf '$BASE/api/export.csv?min_risk=low' | head -1 | grep -q 'id,name,kind,municipality,region,risk'"
 check "bad filter rejected" bash -c "[ \"\$(curl -s -o /dev/null -w '%{http_code}' '$BASE/api/buildings?kind=bunker')\" = 400 ]"
 
 echo

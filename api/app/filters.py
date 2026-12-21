@@ -37,6 +37,7 @@ def _int(raw: str | None, name: str) -> int | None:
 @dataclass
 class Filters:
     municipality_id: int | None = None
+    region_id: int | None = None
     kinds: list[str] = field(default_factory=list)
     risks: list[str] = field(default_factory=list)
     min_risk: str | None = None
@@ -48,6 +49,7 @@ class Filters:
             raise BadRequest(f"unknown min_risk: {min_risk}")
         return cls(
             municipality_id=_int(q.get("municipality_id"), "municipality_id"),
+            region_id=_int(q.get("region_id"), "region_id"),
             kinds=_csv_list(q.get("kind"), KINDS, "kind"),
             risks=_csv_list(q.get("risk"), RISKS, "risk"),
             min_risk=min_risk,
@@ -59,6 +61,9 @@ class Filters:
         if self.municipality_id is not None:
             clauses.append(f"{alias}.municipality_id = %(municipality_id)s")
             params["municipality_id"] = self.municipality_id
+        if self.region_id is not None:
+            clauses.append(f"{alias}.region_id = %(region_id)s")
+            params["region_id"] = self.region_id
         if self.kinds:
             clauses.append(f"{alias}.kind = ANY(%(kinds)s)")
             params["kinds"] = self.kinds

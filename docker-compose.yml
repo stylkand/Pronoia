@@ -1,21 +1,21 @@
-name: floodsafe
+name: pronoia
 
 x-db-url: &db-url
-  DATABASE_URL: postgresql://floodsafe:${POSTGRES_PASSWORD:-floodsafe}@db:5432/floodsafe
+  DATABASE_URL: postgresql://pronoia:${POSTGRES_PASSWORD:-pronoia}@db:5432/pronoia
 
 services:
   db:
     image: postgis/postgis:17-3.5
     environment:
-      POSTGRES_DB: floodsafe
-      POSTGRES_USER: floodsafe
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-floodsafe}
+      POSTGRES_DB: pronoia
+      POSTGRES_USER: pronoia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pronoia}
     volumes:
       - dbdata:/var/lib/postgresql/data
     ports:
       - "127.0.0.1:${DB_PORT:-5433}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U floodsafe -d floodsafe"]
+      test: ["CMD-SHELL", "pg_isready -U pronoia -d pronoia"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -26,10 +26,11 @@ services:
     profiles: ["ingest"]
     environment:
       <<: *db-url
-      RBDS: ${RBDS:-EL06}
+      RBDS: ${RBDS:-all}
       FLOODS_WFS_URL: ${FLOODS_WFS_URL:-https://gis.floods.ypeka.gr/geoserver/floods_rev1/wfs}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       MUNICIPALITY_NAME_COLUMN: ${MUNICIPALITY_NAME_COLUMN:-}
+      REGION_NAME_COLUMN: ${REGION_NAME_COLUMN:-}
     depends_on:
       db:
         condition: service_healthy
