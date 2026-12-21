@@ -1,0 +1,59 @@
+name: floodsafe
+
+x-db-url: &db-url
+  DATABASE_URL: postgresql://floodsafe:${POSTGRES_PASSWORD:-floodsafe}@db:5432/floodsafe
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_DB: floodsafe
+      POSTGRES_USER: floodsafe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-floodsafe}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U floodsafe -d floodsafe"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-off job: `docker compose run --rm ingest` (or `make ingest`).
+  ingest:
+    build: ./ingest
+    profiles: ["ingest"]
+    environment:
+      <<: *db-url
+      RBDS: ${RBDS:-EL06}
+      FLOODS_WFS_URL: ${FLOODS_WFS_URL:-https://gis.floods.ypeka.gr/geoserver/floods_rev1/wfs}
+      OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      MUNICIPALITY_NAME_COLUMN: ${MUNICIPALITY_NAME_COLUMN:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./api
+    environment:
+      <<: *db-url
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  dbdata:
